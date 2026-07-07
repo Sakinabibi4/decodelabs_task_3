@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ittekimasu Ramen — Build your bowl</title>
+<style>
+  :root{
+    --shoyu-black:#1D1A17;
+    --broth-cream:#F5ECDD;
+    --miso-red:#A63A2E;
+    --scallion-green:#4F6F52;
+    --steam-grey:#8C8577;
+    --line: rgba(29,26,23,0.12);
+    --line-dark: rgba(245,236,221,0.16);
+
+    --bg: var(--broth-cream);
+    --fg: var(--shoyu-black);
+    --card-bg: #fff;
+    --muted: #5c564d;
+
+    --font-display: "Fraunces", Georgia, serif;
+    --font-body: "Inter", -apple-system, sans-serif;
+    --font-mono: "JetBrains Mono", "Courier New", monospace;
+
+    --space-s: clamp(0.75rem, 0.65rem + 0.5vw, 1rem);
+    --space-m: clamp(1.25rem, 1rem + 1vw, 2rem);
+    --space-l: clamp(2rem, 1.5rem + 2vw, 4rem);
+
+    --radius: 8px;
+    --touch: 44px;
+  }
+
+  /* Dark mode — toggled via JS adding .is-dark to <html> */
+  html.is-dark{
+    --bg: #14120F;
+    --fg: var(--broth-cream);
+    --card-bg: #221F1B;
+    --muted: #b9b2a4;
+    --line: rgba(245,236,221,0.14);
+  }
+
+  *,*::before,*::after{ box-sizing:border-box; }
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{ animation-duration:0.001ms !important; transition-duration:0.001ms !important; }
+  }
+
+  body{
+    margin:0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-body);
+    font-size: clamp(1rem, 0.95rem + 0.25vw, 1.1rem);
+    line-height:1.55;
+    transition: background 0.25s ease, color 0.25s ease;
+  }
+  h1,h2,h3{ font-family: var(--font-display); margin:0; font-weight:600; }
+  :focus-visible{ outline: 3px solid var(--miso-red); outline-offset: 3px; }
+
+  .wrap{ max-width: 900px; margin-inline:auto; padding-inline: var(--space-m); }
+
+  header{
+    display:flex; align-items:center; justify-content:space-between;
+    padding-block: var(--space-s);
+    border-bottom: 1px solid var(--line);
+  }
+  .logotype{ font-family: var(--font-display); font-weight:700; font-size:1.3rem; }
+
+  .theme-toggle{
+    display:inline-flex; align-items:center; gap:0.5rem;
+    min-height: var(--touch); padding: 0 0.9rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--card-bg);
+    color: var(--fg);
+    cursor:pointer;
+    font: inherit; font-size:0.9rem;
+  }
+  .theme-toggle .icon{ font-size:1.05rem; line-height:1; }
+
+  main{ padding-block: var(--space-l); display:flex; flex-direction:column; gap: var(--space-l); }
+  section h2{ font-size: clamp(1.5rem, 1.3rem + 0.8vw, 2rem); margin-bottom: 0.4rem; }
+  section p.sub{ color: var(--muted); margin: 0 0 var(--space-m); max-width: 55ch; }
+
+  /* ---------- Bowl builder ---------- */
+  .builder{
+    display:grid; gap: var(--space-m);
+  }
+  @media (min-width: 700px){
+    .builder{ grid-template-columns: 1.3fr 0.9fr; align-items:start; }
+  }
+
+  fieldset{ border:none; margin:0; padding:0; }
+  legend{ font-weight:600; margin-bottom:0.6rem; padding:0; }
+
+  .base-options{ display:flex; flex-wrap:wrap; gap:0.6rem; margin-bottom: var(--space-m); }
+  .base-options label{
+    display:inline-flex; align-items:center; gap:0.4rem;
+    min-height: var(--touch);
+    padding: 0 1rem;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--card-bg);
+    cursor:pointer;
+    font-size:0.95rem;
+  }
+  .base-options input{ accent-color: var(--miso-red); }
+  .base-options label.is-selected{
+    border-color: var(--miso-red);
+    background: color-mix(in srgb, var(--miso-red) 12%, var(--card-bg));
+  }
+
+  .topping-grid{
+    display:grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap:0.6rem;
+  }
+  .topping-btn{
+    font: inherit;
+    display:flex; flex-direction:column; align-items:flex-start; gap:0.2rem;
+    min-height: var(--touch);
+    padding: 0.6rem 0.9rem;
+    border-radius: var(--radius);
+    border: 1px solid var(--line);
+    background: var(--card-bg);
+    color: var(--fg);
+    cursor:pointer;
+    text-align:left;
+  }
+  .topping-btn .name{ font-weight:600; }
+  .topping-btn .price{ font-family: var(--font-mono); font-size:0.8rem; color: var(--muted); }
+  .topping-btn.is-active{
+    border-color: var(--scallion-green);
+    background: color-mix(in srgb, var(--scallion-green) 14%, var(--card-bg));
+  }
+  .topping-btn.is-active .price{ color: var(--scallion-green); }
+
+  /* ---------- Order summary card ---------- */
+  .summary-card{
+    background: var(--card-bg);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: var(--space-m);
+    position: sticky; top: var(--space-m);
+  }
+  .summary-card h3{ font-size:1.2rem; margin-bottom:0.75rem; }
+  .summary-list{ list-style:none; margin:0 0 0.75rem; padding:0; display:flex; flex-direction:column; gap:0.35rem; font-size:0.92rem; color: var(--muted); min-height: 1.4em; }
+  .summary-list li{ display:flex; justify-content:space-between; }
+  .summary-empty{ color: var(--muted); font-style:italic; font-size:0.9rem; }
+
+  .qty-row{
+    display:flex; align-items:center; justify-content:space-between;
+    padding-block: 0.75rem;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 0.75rem;
+  }
+  .stepper{ display:flex; align-items:center; gap:0.6rem; }
+  .stepper button{
+    width: var(--touch); height: var(--touch);
+    border-radius:50%;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--fg);
+    font-size:1.1rem;
+    cursor:pointer;
+    line-height:1;
+  }
+  .stepper output{ font-family: var(--font-mono); min-width:1.5ch; text-align:center; }
+
+  .total-row{ display:flex; justify-content:space-between; align-items:baseline; margin-bottom: var(--space-s); }
+  .total-row .amount{ font-family: var(--font-mono); font-size:1.4rem; color: var(--miso-red); }
+
+  .add-btn{
+    width:100%;
+    min-height: var(--touch);
+    border:none; border-radius: var(--radius);
+    background: var(--miso-red); color: var(--broth-cream);
+    font: inherit; font-weight:600;
+    cursor:pointer;
+  }
+  .add-btn:hover{ background:#8c2f25; }
+  .add-btn.is-confirmed{ background: var(--scallion-green); }
+
+  /* ---------- FAQ accordion ---------- */
+  .accordion{ border-top: 1px solid var(--line); }
+  .accordion-item{ border-bottom: 1px solid var(--line); }
+  .accordion-trigger{
+    width:100%;
+    display:flex; justify-content:space-between; align-items:center; gap:1rem;
+    min-height: var(--touch);
+    padding: 0.9rem 0.1rem;
+    background:none; border:none;
+    font: inherit; font-weight:600; color: var(--fg);
+    text-align:left;
+    cursor:pointer;
+  }
+  .accordion-trigger .plus{ font-family: var(--font-mono); transition: transform 0.2s ease; }
+  .accordion-item.is-open .plus{ transform: rotate(45deg); }
+  .accordion-panel{
+    max-height:0;
+    overflow:hidden;
+    transition: max-height 0.25s ease;
+    color: var(--muted);
+    font-size:0.95rem;
+  }
+  .accordion-panel p{ margin:0 0 0.9rem; max-width:60ch; }
+  .accordion-item.is-open .accordion-panel{ max-height: 200px; }
+
+  footer{ padding-block: var(--space-l); text-align:center; color: var(--muted); font-size:0.85rem; }
+</style>
+</head>
+<body>
+
+<header class="wrap">
+  <div class="logotype">Ittekimasu</div>
+  <button class="theme-toggle" id="js-theme-toggle" aria-pressed="false">
+    <span class="icon" id="js-theme-icon">🌙</span>
+    <span id="js-theme-label">Dark mode</span>
+  </button>
+</header>
+
+<main class="wrap">
+
+  <section id="builder">
+    <h2>Build your bowl</h2>
+    <p class="sub">Pick a broth, add toppings, tell us how many — the total updates as you go.</p>
+
+    <div class="builder">
+      <div>
+        <fieldset>
+          <legend>Broth base</legend>
+          <div class="base-options" id="js-base-options">
+            <label><input type="radio" name="base" value="Shoyu Tonkotsu:16" checked> Shoyu Tonkotsu — $16</label>
+            <label><input type="radio" name="base" value="Shiitake Miso:15"> Shiitake Miso — $15</label>
+            <label><input type="radio" name="base" value="Tantanmen:17"> Tantanmen — $17</label>
+            <label><input type="radio" name="base" value="Yuzu Shio:15"> Yuzu Shio — $15</label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Add toppings</legend>
+          <div class="topping-grid" id="js-topping-grid">
+            <button type="button" class="topping-btn" data-name="Ajitama egg" data-price="2">
+              <span class="name">Ajitama egg</span><span class="price">+$2</span>
+            </button>
+            <button type="button" class="topping-btn" data-name="Extra chashu" data-price="4">
+              <span class="name">Extra chashu</span><span class="price">+$4</span>
+            </button>
+            <button type="button" class="topping-btn" data-name="Nori sheet" data-price="1">
+              <span class="name">Nori sheet</span><span class="price">+$1</span>
+            </button>
+            <button type="button" class="topping-btn" data-name="Corn & butter" data-price="2">
+              <span class="name">Corn &amp; butter</span><span class="price">+$2</span>
+            </button>
+            <button type="button" class="topping-btn" data-name="Chili oil" data-price="1">
+              <span class="name">Chili oil</span><span class="price">+$1</span>
+            </button>
+            <button type="button" class="topping-btn" data-name="Extra noodles" data-price="3">
+              <span class="name">Extra noodles</span><span class="price">+$3</span>
+            </button>
+          </div>
+        </fieldset>
+      </div>
+
+      <div class="summary-card">
+        <h3>Your order</h3>
+        <ul class="summary-list" id="js-summary-list">
+          <li class="summary-empty">No toppings yet</li>
+        </ul>
+
+        <div class="qty-row">
+          <span>Bowls</span>
+          <div class="stepper">
+            <button type="button" id="js-qty-minus" aria-label="Decrease quantity">−</button>
+            <output id="js-qty-value">1</output>
+            <button type="button" id="js-qty-plus" aria-label="Increase quantity">+</button>
+          </div>
+        </div>
+
+        <div class="total-row">
+          <span>Total</span>
+          <span class="amount" id="js-total">$16.00</span>
+        </div>
+
+        <button type="button" class="add-btn" id="js-add-btn">Add to order</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <h2>Questions we get a lot</h2>
+    <p class="sub">Tap a question to expand it.</p>
+
+    <div class="accordion" id="js-accordion">
+      <div class="accordion-item">
+        <button class="accordion-trigger" aria-expanded="false">
+          <span>Do you take reservations?</span><span class="plus">+</span>
+        </button>
+        <div class="accordion-panel">
+          <p>No — it's first-come, first-served counter seating for twelve. Arrive early on weekends.</p>
+        </div>
+      </div>
+      <div class="accordion-item">
+        <button class="accordion-trigger" aria-expanded="false">
+          <span>Is there a vegetarian broth?</span><span class="plus">+</span>
+        </button>
+        <div class="accordion-panel">
+          <p>Yes — the Shiitake Miso is fully vegetarian, and toppings can be swapped for tofu on request.</p>
+        </div>
+      </div>
+      <div class="accordion-item">
+        <button class="accordion-trigger" aria-expanded="false">
+          <span>Can I get noodles to go?</span><span class="plus">+</span>
+        </button>
+        <div class="accordion-panel">
+          <p>We offer takeout broth-on-the-side so the noodles don't go soft on the walk home.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>Ittekimasu Ramen — a fictional counter, built as an interactivity exercise.</footer>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------- Dark mode toggle ---------- */
+  const themeToggle = document.getElementById("js-theme-toggle");
+  const themeIcon = document.getElementById("js-theme-icon");
+  const themeLabel = document.getElementById("js-theme-label");
+  let isDark = false;
+
+  themeToggle.addEventListener("click", function(){
+    isDark = !isDark;
+    document.documentElement.classList.toggle("is-dark", isDark);
+    themeToggle.setAttribute("aria-pressed", String(isDark));
+    themeIcon.textContent = isDark ? "☀️" : "🌙";
+    themeLabel.textContent = isDark ? "Light mode" : "Dark mode";
+  });
+
+  /* ---------- Bowl builder state ---------- */
+  const baseInputs = document.querySelectorAll('#js-base-options input[name="base"]');
+  const toppingButtons = document.querySelectorAll(".topping-btn");
+  const summaryList = document.getElementById("js-summary-list");
+  const totalEl = document.getElementById("js-total");
+  const qtyValue = document.getElementById("js-qty-value");
+  const qtyMinus = document.getElementById("js-qty-minus");
+  const qtyPlus = document.getElementById("js-qty-plus");
+  const addBtn = document.getElementById("js-add-btn");
+
+  let basePrice = 16;
+  let baseName = "Shoyu Tonkotsu";
+  const selectedToppings = new Map();
+  let quantity = 1;
+
+  function highlightSelectedBase(){
+    document.querySelectorAll('#js-base-options label').forEach(function(label){
+      const input = label.querySelector("input");
+      label.classList.toggle("is-selected", input.checked);
+    });
+  }
+
+  function renderSummary(){
+    summaryList.textContent = "";
+    if(selectedToppings.size === 0){
+      const empty = document.createElement("li");
+      empty.className = "summary-empty";
+      empty.textContent = "No toppings yet";
+      summaryList.appendChild(empty);
+    } else {
+      selectedToppings.forEach(function(price, name){
+        const li = document.createElement("li");
+        const nameSpan = document.createElement("span");
+        nameSpan.textContent = name;
+        const priceSpan = document.createElement("span");
+        priceSpan.textContent = "+$" + price.toFixed(2);
+        li.appendChild(nameSpan);
+        li.appendChild(priceSpan);
+        summaryList.appendChild(li);
+      });
+    }
+    updateTotal();
+  }
+
+  function updateTotal(){
+    let toppingsTotal = 0;
+    selectedToppings.forEach(function(price){ toppingsTotal += price; });
+    const total = (basePrice + toppingsTotal) * quantity;
+    totalEl.textContent = "$" + total.toFixed(2);
+  }
+
+  baseInputs.forEach(function(input){
+    input.addEventListener("change", function(){
+      const parts = input.value.split(":");
+      baseName = parts[0];
+      basePrice = parseFloat(parts[1]);
+      highlightSelectedBase();
+      updateTotal();
+    });
+  });
+
+  toppingButtons.forEach(function(btn){
+    btn.addEventListener("click", function(){
+      const name = btn.dataset.name;
+      const price = parseFloat(btn.dataset.price);
+      const isActive = btn.classList.toggle("is-active");
+      if(isActive){
+        selectedToppings.set(name, price);
+      } else {
+        selectedToppings.delete(name);
+      }
+      renderSummary();
+    });
+  });
+
+  qtyMinus.addEventListener("click", function(){
+    quantity = Math.max(1, quantity - 1);
+    qtyValue.textContent = String(quantity);
+    updateTotal();
+  });
+
+  qtyPlus.addEventListener("click", function(){
+    quantity = Math.min(9, quantity + 1);
+    qtyValue.textContent = String(quantity);
+    updateTotal();
+  });
+
+  addBtn.addEventListener("click", function(){
+    addBtn.classList.add("is-confirmed");
+    addBtn.textContent = "Added ✓";
+    window.setTimeout(function(){
+      addBtn.classList.remove("is-confirmed");
+      addBtn.textContent = "Add to order";
+    }, 1400);
+  });
+
+  highlightSelectedBase();
+  renderSummary();
+
+  /* ---------- FAQ accordion ---------- */
+  document.querySelectorAll(".accordion-trigger").forEach(function(trigger){
+    trigger.addEventListener("click", function(){
+      const item = trigger.closest(".accordion-item");
+      const isOpen = item.classList.toggle("is-open");
+      trigger.setAttribute("aria-expanded", String(isOpen));
+    });
+  });
+
+})();
+</script>
+
+</body>
+</html>
